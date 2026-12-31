@@ -55,6 +55,41 @@ export function getCacheVersion(url: string, sha256sum: string): string {
   return `0.0.0-sha1-${id}`;
 }
 
+const launchers = ["ghidraRun", "ghidraRun.bat"];
+
+function isGhidraRoot(dir: string): boolean {
+  return launchers.some((launcher) => fs.existsSync(path.join(dir, launcher)));
+}
+
+/**
+ * Locate the folder of a Ghidra distribution in an extracted archive.
+ *
+ * Releases wrap the distribution in a single folder, but archives of other
+ * origins may hold it at their top or next to unrelated entries, such as the
+ * __MACOSX folder that macOS adds. The distribution is recognised by its
+ * launcher rather than by its position, and the action fails if there is none,
+ * or more than one, instead of installing whatever came first.
+ */
+export function findGhidraRoot(extractedDir: string): string {
+  if (isGhidraRoot(extractedDir)) return extractedDir;
+
+  const candidates = fs
+    .readdirSync(extractedDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => isGhidraRoot(path.join(extractedDir, name)));
+
+  if (candidates.length == 0)
+    throw new Error(
+      `The downloaded archive does not contain a Ghidra distribution! None of its folders has a ${launchers[0]} launcher.`,
+    );
+  if (candidates.length > 1)
+    throw new Error(
+      `The downloaded archive contains several Ghidra distributions: ${candidates.join(", ")}!`,
+    );
+  return path.join(extractedDir, candidates[0]);
+}
+
 export async function installFromUrl(
   url: string,
   sha256sum: string,
@@ -85,7 +120,7 @@ export async function installFromUrl(
   ghidraPath = await tc.extractZip(assetPath, undefined);
 
   console.info(`Locating real Ghidra folder...`);
-  ghidraPath = path.join(ghidraPath, fs.readdirSync(ghidraPath)[0]);
+  ghidraPath = findGhidraRoot(ghidraPath);
 
   // Let the cache know...
   console.info(`Caching Ghidra in ${ghidraPath}...`);
