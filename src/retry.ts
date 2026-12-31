@@ -22,13 +22,15 @@ export async function retryWithBackoff<T>(
       }
 
       const delayMs = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
-      totalDelayMs += delayMs;
 
-      if (totalDelayMs > MAX_TOTAL_RETRY_DELAY_MS) {
+      // Give up rather than wait for longer than the limit for the next try...
+      if (totalDelayMs + delayMs > MAX_TOTAL_RETRY_DELAY_MS) {
         throw new Error(
-          `Request failed after retrying for over ${MAX_TOTAL_RETRY_DELAY_MS / 1000} seconds. Original error: ${error.message}`,
+          `Request failed after retrying for ${totalDelayMs / 1000} seconds. Original error: ${error.message}`,
+          { cause: error },
         );
       }
+      totalDelayMs += delayMs;
 
       warning(
         `Retryable error encountered. Retrying in ${delayMs / 1000} seconds... (attempt ${attempt + 1})`,
