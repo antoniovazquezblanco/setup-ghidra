@@ -128,7 +128,9 @@ export async function installFromUrl(
     console.info(`Verifying downloaded file hash...`);
     let fileHash = await calculateSha256Hash(assetPath);
     console.info(`Downloaded file sha256sum is ${fileHash}`);
-    if (fileHash != sha256sum)
+    // Hexadecimal sums are written both in lower and upper case, but the hash
+    // computed above is always lower case...
+    if (fileHash != sha256sum.toLowerCase())
       throw new Error("File validation error! SHA256 sum does not match!");
   }
 
