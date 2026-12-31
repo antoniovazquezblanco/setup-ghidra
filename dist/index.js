@@ -41894,12 +41894,9 @@ function getRequiredJavaVersion(ghidraPath) {
     return readApplicationProperty(ghidraPath, ["application.java.compiler", "application.java.min"], "a Java version", "the Java version required by the installed Ghidra");
 }
 
-;// ./src/setup-ghidra.ts
+;// ./src/params.ts
 // SPDX-FileCopyrightText: 2026 Antonio Vázquez Blanco
 // SPDX-License-Identifier: MIT
-
-
-
 const regexVersion = new RegExp("^\\d+(\\.\\d+)*(\\.\\d+)*$");
 const regexSha256sum = new RegExp("^[\\da-fA-F]{64}$");
 function paramCheck(paramVersion, paramSha256sum, paramDownloadUrl) {
@@ -41910,7 +41907,8 @@ function paramCheck(paramVersion, paramSha256sum, paramDownloadUrl) {
         throw new Error('Version parameter is not "latest" nor a valid semver format.');
     // Validate sha256sum parameter
     if (paramDownloadUrl &&
-        (paramSha256sum != "skip" || !regexSha256sum.test(paramSha256sum)))
+        paramSha256sum != "skip" &&
+        !regexSha256sum.test(paramSha256sum))
         throw new Error('Parameter sha256sum must be either "skip" or a valid hexadecimal sha256sum when using the download_url parameter.');
     if (!paramDownloadUrl &&
         paramSha256sum != "skip" &&
@@ -41918,6 +41916,14 @@ function paramCheck(paramVersion, paramSha256sum, paramDownloadUrl) {
         !regexSha256sum.test(paramSha256sum))
         throw new Error('Parameter sha256sum must be either "skip", "online" or a valid hexadecimal sha256sum.');
 }
+
+;// ./src/setup-ghidra.ts
+// SPDX-FileCopyrightText: 2026 Antonio Vázquez Blanco
+// SPDX-License-Identifier: MIT
+
+
+
+
 async function run() {
     try {
         // Collect action parameters
