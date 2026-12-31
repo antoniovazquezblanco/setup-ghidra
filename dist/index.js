@@ -40896,7 +40896,7 @@ function explainNotFound(error, what, hint) {
     throw error;
 }
 async function getLatestRelease(api, owner, repo) {
-    let response = await api.rest.repos
+    const response = await api.rest.repos
         .getLatestRelease({
         owner: owner,
         repo: repo,
@@ -40908,8 +40908,8 @@ async function getLatestRelease(api, owner, repo) {
     return response.data;
 }
 async function getReleaseByTag(api, owner, repo, tag) {
-    let tagName = `Ghidra_${tag}_build`;
-    let response = await api.rest.repos
+    const tagName = `Ghidra_${tag}_build`;
+    const response = await api.rest.repos
         .getReleaseByTag({
         owner: owner,
         repo: repo,
@@ -41890,7 +41890,7 @@ async function downloadZip(url) {
     // for network errors, server errors and requests that were refused for being
     // too many or too slow. Retrying on top of that was never effective, as the
     // errors it raises do not have the shape the retry checked for...
-    let assetPath = await downloadTool(url);
+    const assetPath = await downloadTool(url);
     // Distributions are always zip archives, whatever their url looks like. The
     // extension is not taken from the url because it may have no extension at
     // all or end in a query string, such as the signed urls of many mirrors.
@@ -41989,12 +41989,12 @@ async function installFromUrl(url, sha256sum) {
     }
     // Tool is not in cache, install it...
     console.info(`Downloading Ghidra from ${redactUrl(url)}`);
-    let assetPath = await downloadZip(url);
+    const assetPath = await downloadZip(url);
     let extractedPath;
     try {
         if (sha256sum != "skip") {
             console.info(`Verifying downloaded file hash...`);
-            let fileHash = await calculateSha256Hash(assetPath);
+            const fileHash = await calculateSha256Hash(assetPath);
             console.info(`Downloaded file sha256sum is ${fileHash}`);
             // Hexadecimal sums are written both in lower and upper case, but the hash
             // computed above is always lower case...
@@ -42110,11 +42110,11 @@ async function run() {
     try {
         // Collect action parameters
         let paramDownloadUrl = getInput("download_url");
-        let paramOwner = getInput("owner");
-        let paramRepo = getInput("repo");
-        let paramVersion = getInput("version");
+        const paramOwner = getInput("owner");
+        const paramRepo = getInput("repo");
+        const paramVersion = getInput("version");
         let paramSha256sum = getInput("sha256sum");
-        let paramAuthToken = getInput("auth_token");
+        const paramAuthToken = getInput("auth_token");
         // A url may carry credentials, such as the signature of a pre-signed one...
         maskUrlSecrets(paramDownloadUrl);
         // Log the inputs so that a job log is enough to tell what the action was
@@ -42148,15 +42148,15 @@ async function run() {
             paramSha256sum = sha256sum;
         }
         // Find out whether there is anything to download before installing...
-        let cacheHit = isCached(paramDownloadUrl, paramSha256sum);
+        const cacheHit = isCached(paramDownloadUrl, paramSha256sum);
         // Install Ghidra
-        let ghidraPath = await installFromUrl(paramDownloadUrl, paramSha256sum);
+        const ghidraPath = await installFromUrl(paramDownloadUrl, paramSha256sum);
         // Set environmental variable
         exportVariable("GHIDRA_INSTALL_DIR", ghidraPath);
         // Set outputs
-        let version = getInstalledVersion(ghidraPath);
+        const version = getInstalledVersion(ghidraPath);
         setOutput("version", version);
-        let javaVersion = getRequiredJavaVersion(ghidraPath);
+        const javaVersion = getRequiredJavaVersion(ghidraPath);
         setOutput("java_version", javaVersion);
         setOutput("cache-hit", cacheHit ? "true" : "false");
         // Log the outputs so that they may be compared against the inputs that

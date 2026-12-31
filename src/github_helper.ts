@@ -77,7 +77,7 @@ async function getLatestRelease(
   owner: string,
   repo: string,
 ): Promise<any> {
-  let response = await api.rest.repos
+  const response = await api.rest.repos
     .getLatestRelease({
       owner: owner,
       repo: repo,
@@ -103,8 +103,8 @@ async function getReleaseByTag(
   repo: string,
   tag: string,
 ): Promise<any> {
-  let tagName = `Ghidra_${tag}_build`;
-  let response = await api.rest.repos
+  const tagName = `Ghidra_${tag}_build`;
+  const response = await api.rest.repos
     .getReleaseByTag({
       owner: owner,
       repo: repo,

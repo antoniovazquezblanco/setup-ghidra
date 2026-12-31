@@ -11,11 +11,11 @@ export async function run() {
   try {
     // Collect action parameters
     let paramDownloadUrl = core.getInput("download_url");
-    let paramOwner = core.getInput("owner");
-    let paramRepo = core.getInput("repo");
-    let paramVersion = core.getInput("version");
+    const paramOwner = core.getInput("owner");
+    const paramRepo = core.getInput("repo");
+    const paramVersion = core.getInput("version");
     let paramSha256sum = core.getInput("sha256sum");
-    let paramAuthToken = core.getInput("auth_token");
+    const paramAuthToken = core.getInput("auth_token");
 
     // A url may carry credentials, such as the signature of a pre-signed one...
     maskUrlSecrets(paramDownloadUrl);
@@ -63,10 +63,10 @@ export async function run() {
     }
 
     // Find out whether there is anything to download before installing...
-    let cacheHit = installer.isCached(paramDownloadUrl, paramSha256sum);
+    const cacheHit = installer.isCached(paramDownloadUrl, paramSha256sum);
 
     // Install Ghidra
-    let ghidraPath = await installer.installFromUrl(
+    const ghidraPath = await installer.installFromUrl(
       paramDownloadUrl,
       paramSha256sum,
     );
@@ -75,9 +75,9 @@ export async function run() {
     core.exportVariable("GHIDRA_INSTALL_DIR", ghidraPath);
 
     // Set outputs
-    let version = installer.getInstalledVersion(ghidraPath);
+    const version = installer.getInstalledVersion(ghidraPath);
     core.setOutput("version", version);
-    let javaVersion = installer.getRequiredJavaVersion(ghidraPath);
+    const javaVersion = installer.getRequiredJavaVersion(ghidraPath);
     core.setOutput("java_version", javaVersion);
     core.setOutput("cache-hit", cacheHit ? "true" : "false");
 
