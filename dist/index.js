@@ -2,7 +2,7 @@ import { createRequire as __WEBPACK_EXTERNAL_createRequire } from "module";
 const __WEBPACK_EXTERNAL_createRequire_require = __WEBPACK_EXTERNAL_createRequire(import.meta.url);
 import { EOL as __WEBPACK_EXTERNAL_MODULE_os_EOL__, arch as __WEBPACK_EXTERNAL_MODULE_os_arch__, default as __WEBPACK_EXTERNAL_MODULE_os_default__ } from "os";
 import { createHash as __WEBPACK_EXTERNAL_MODULE_crypto_createHash__, randomUUID as __WEBPACK_EXTERNAL_MODULE_crypto_randomUUID__ } from "crypto";
-import { appendFileSync as __WEBPACK_EXTERNAL_MODULE_fs_appendFileSync__, constants as __WEBPACK_EXTERNAL_MODULE_fs_constants__, createReadStream as __WEBPACK_EXTERNAL_MODULE_fs_createReadStream__, createWriteStream as __WEBPACK_EXTERNAL_MODULE_fs_createWriteStream__, existsSync as __WEBPACK_EXTERNAL_MODULE_fs_existsSync__, promises as __WEBPACK_EXTERNAL_MODULE_fs_promises__, readFileSync as __WEBPACK_EXTERNAL_MODULE_fs_readFileSync__, readdirSync as __WEBPACK_EXTERNAL_MODULE_fs_readdirSync__, renameSync as __WEBPACK_EXTERNAL_MODULE_fs_renameSync__, statSync as __WEBPACK_EXTERNAL_MODULE_fs_statSync__, writeFileSync as __WEBPACK_EXTERNAL_MODULE_fs_writeFileSync__ } from "fs";
+import { appendFileSync as __WEBPACK_EXTERNAL_MODULE_fs_appendFileSync__, constants as __WEBPACK_EXTERNAL_MODULE_fs_constants__, createReadStream as __WEBPACK_EXTERNAL_MODULE_fs_createReadStream__, createWriteStream as __WEBPACK_EXTERNAL_MODULE_fs_createWriteStream__, existsSync as __WEBPACK_EXTERNAL_MODULE_fs_existsSync__, promises as __WEBPACK_EXTERNAL_MODULE_fs_promises__, readFileSync as __WEBPACK_EXTERNAL_MODULE_fs_readFileSync__, readdirSync as __WEBPACK_EXTERNAL_MODULE_fs_readdirSync__, renameSync as __WEBPACK_EXTERNAL_MODULE_fs_renameSync__, rmSync as __WEBPACK_EXTERNAL_MODULE_fs_rmSync__, statSync as __WEBPACK_EXTERNAL_MODULE_fs_statSync__, writeFileSync as __WEBPACK_EXTERNAL_MODULE_fs_writeFileSync__ } from "fs";
 import { basename as __WEBPACK_EXTERNAL_MODULE_path_basename__, delimiter as __WEBPACK_EXTERNAL_MODULE_path_delimiter__, dirname as __WEBPACK_EXTERNAL_MODULE_path_dirname__, extname as __WEBPACK_EXTERNAL_MODULE_path_extname__, join as __WEBPACK_EXTERNAL_MODULE_path_join__, relative as __WEBPACK_EXTERNAL_MODULE_path_relative__, resolve as __WEBPACK_EXTERNAL_MODULE_path_resolve__, sep as __WEBPACK_EXTERNAL_MODULE_path_sep__ } from "path";
 import * as __WEBPACK_EXTERNAL_MODULE_http__ from "http";
 import * as __WEBPACK_EXTERNAL_MODULE_https__ from "https";
@@ -41962,6 +41962,20 @@ function findGhidraRoot(extractedDir) {
         throw new Error(`The downloaded archive contains several Ghidra distributions: ${candidates.join(", ")}!`);
     return __WEBPACK_EXTERNAL_MODULE_path_join__(extractedDir, candidates[0]);
 }
+/**
+ * Remove a file or folder that is no longer needed. Failing to do so, which
+ * happens on Windows while a virus scanner holds a file, must not fail an
+ * installation that has otherwise worked: the runner cleans its temporary
+ * folder when the job ends.
+ */
+function discard(target) {
+    try {
+        __WEBPACK_EXTERNAL_MODULE_fs_rmSync__(target, { recursive: true, force: true });
+    }
+    catch (error) {
+        core_debug(`Could not remove '${target}': ${error.message}`);
+    }
+}
 async function installFromUrl(url, sha256sum) {
     // The url may carry credentials that must stay out of the logs...
     maskUrlSecrets(url);
@@ -41976,22 +41990,32 @@ async function installFromUrl(url, sha256sum) {
     // Tool is not in cache, install it...
     console.info(`Downloading Ghidra from ${redactUrl(url)}`);
     let assetPath = await downloadZip(url);
-    if (sha256sum != "skip") {
-        console.info(`Verifying downloaded file hash...`);
-        let fileHash = await calculateSha256Hash(assetPath);
-        console.info(`Downloaded file sha256sum is ${fileHash}`);
-        // Hexadecimal sums are written both in lower and upper case, but the hash
-        // computed above is always lower case...
-        if (fileHash != sha256sum.toLowerCase())
-            throw new Error("File validation error! SHA256 sum does not match!");
+    let extractedPath;
+    try {
+        if (sha256sum != "skip") {
+            console.info(`Verifying downloaded file hash...`);
+            let fileHash = await calculateSha256Hash(assetPath);
+            console.info(`Downloaded file sha256sum is ${fileHash}`);
+            // Hexadecimal sums are written both in lower and upper case, but the hash
+            // computed above is always lower case...
+            if (fileHash != sha256sum.toLowerCase())
+                throw new Error("File validation error! SHA256 sum does not match!");
+        }
+        console.info(`Extracting Ghidra in ${assetPath}...`);
+        extractedPath = await extractZip(assetPath, undefined);
+        console.info(`Locating real Ghidra folder...`);
+        ghidraPath = findGhidraRoot(extractedPath);
+        // Let the cache know...
+        console.info(`Caching Ghidra in ${ghidraPath}...`);
+        return await cacheDir(ghidraPath, "ghidra", version);
     }
-    console.info(`Extracting Ghidra in ${assetPath}...`);
-    ghidraPath = await extractZip(assetPath, undefined);
-    console.info(`Locating real Ghidra folder...`);
-    ghidraPath = findGhidraRoot(ghidraPath);
-    // Let the cache know...
-    console.info(`Caching Ghidra in ${ghidraPath}...`);
-    return await cacheDir(ghidraPath, "ghidra", version);
+    finally {
+        // The archive and its extraction are only needed to fill the cache, and
+        // together they take about as much room as the cache entry itself...
+        discard(assetPath);
+        if (extractedPath)
+            discard(extractedPath);
+    }
 }
 /**
  * Read a property out of the application.properties file of an installed
