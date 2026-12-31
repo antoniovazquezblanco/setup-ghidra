@@ -1,6 +1,11 @@
 name: Main workflow
 on: [push, pull_request]
 
+# A newer run of the same kind for the same branch makes the older one pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -10,6 +15,9 @@ env:
 jobs:
   lint:
     name: Lint
+    # Branches of this repository already run on push, and only that run sees the
+    # files that the jobs below commit. Pull requests from forks have no push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     permissions:
       contents: write
     runs-on: ubuntu-latest
