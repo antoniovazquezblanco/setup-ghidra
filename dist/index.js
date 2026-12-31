@@ -41919,12 +41919,12 @@ function maskUrlSecrets(value) {
 
 
 
-
 async function downloadZip(url) {
-    let assetPath = await retryWithBackoff(() => downloadTool(url), (error) => {
-        const status = error?.statusCode ?? error?.status;
-        return typeof status === "number" && status >= 500;
-    });
+    // The download tool retries by itself: three attempts, a few seconds apart,
+    // for network errors, server errors and requests that were refused for being
+    // too many or too slow. Retrying on top of that was never effective, as the
+    // errors it raises do not have the shape the retry checked for...
+    let assetPath = await downloadTool(url);
     // Distributions are always zip archives, whatever their url looks like. The
     // extension is not taken from the url because it may have no extension at
     // all or end in a query string, such as the signed urls of many mirrors.
