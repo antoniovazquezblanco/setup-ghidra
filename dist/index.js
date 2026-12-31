@@ -41955,6 +41955,32 @@ function getCacheVersion(url, sha256sum) {
         .slice(0, 16);
     return `0.0.0-sha-${id}`;
 }
+const launchers = ["ghidraRun", "ghidraRun.bat"];
+function isGhidraRoot(dir) {
+    return launchers.some((launcher) => __WEBPACK_EXTERNAL_MODULE_fs_existsSync__(__WEBPACK_EXTERNAL_MODULE_path_join__(dir, launcher)));
+}
+/**
+ * Locate the folder of a Ghidra distribution in an extracted archive.
+ *
+ * Releases wrap the distribution in a single folder, but archives of other
+ * origins may hold it at their top or next to unrelated entries, such as the
+ * __MACOSX folder that macOS adds. The distribution is recognised by its
+ * launcher rather than by its position, and the action fails if there is none,
+ * or more than one, instead of installing whatever came first.
+ */
+function findGhidraRoot(extractedDir) {
+    if (isGhidraRoot(extractedDir))
+        return extractedDir;
+    const candidates = __WEBPACK_EXTERNAL_MODULE_fs_readdirSync__(extractedDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .filter((name) => isGhidraRoot(__WEBPACK_EXTERNAL_MODULE_path_join__(extractedDir, name)));
+    if (candidates.length == 0)
+        throw new Error(`The downloaded archive does not contain a Ghidra distribution! None of its folders has a ${launchers[0]} launcher.`);
+    if (candidates.length > 1)
+        throw new Error(`The downloaded archive contains several Ghidra distributions: ${candidates.join(", ")}!`);
+    return __WEBPACK_EXTERNAL_MODULE_path_join__(extractedDir, candidates[0]);
+}
 async function installFromUrl(url, sha256sum) {
     // The url may carry credentials that must stay out of the logs...
     maskUrlSecrets(url);
@@ -41979,7 +42005,7 @@ async function installFromUrl(url, sha256sum) {
     console.info(`Extracting Ghidra in ${assetPath}...`);
     ghidraPath = await extractZip(assetPath, undefined);
     console.info(`Locating real Ghidra folder...`);
-    ghidraPath = __WEBPACK_EXTERNAL_MODULE_path_join__(ghidraPath, __WEBPACK_EXTERNAL_MODULE_fs_readdirSync__(ghidraPath)[0]);
+    ghidraPath = findGhidraRoot(ghidraPath);
     // Let the cache know...
     console.info(`Caching Ghidra in ${ghidraPath}...`);
     return await cacheDir(ghidraPath, "ghidra", version);
