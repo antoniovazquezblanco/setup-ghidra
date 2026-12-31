@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import * as core from "@actions/core";
-import { Octokit } from "@octokit/rest";
-import { getOctokitOptions } from "@actions/github/lib/utils";
+import { GitHub, getOctokitOptions } from "@actions/github/lib/utils";
 import { retryWithBackoff } from "./retry.js";
 import { MAX_TOTAL_RETRY_DELAY_MS } from "./retry.js";
 
@@ -22,12 +21,27 @@ export type ReleaseApi = {
   };
 };
 
-export function getOctokit(auth_token?: string) {
-  let options = {};
+/**
+ * Releases are looked up in github.com whatever server the workflow runs on,
+ * as the default repository only exists there.
+ */
+const apiUrl = "https://api.github.com";
+
+/**
+ * Create a client of the GitHub API.
+ *
+ * The client of @actions/github is used because it sends its requests as the
+ * rest of the toolkit does, through the proxy that the runner is configured
+ * with. A plain Octokit does not, so on a runner that is only allowed to
+ * reach the internet through a proxy, the release lookup failed while the
+ * download that follows it worked.
+ */
+export function getOctokit(auth_token?: string, baseUrl: string = apiUrl) {
+  let options: any = { baseUrl };
   if (auth_token) {
     options = getOctokitOptions(auth_token, options);
   }
-  return new Octokit(options);
+  return new GitHub(options);
 }
 
 async function getRelease(
