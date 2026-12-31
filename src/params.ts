@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Antonio Vázquez Blanco
 // SPDX-License-Identifier: MIT
 
-const regexVersion = new RegExp("^\\d+(\\.\\d+)*(\\.\\d+)*$");
+const regexVersion = new RegExp("^\\d+(\\.\\d+)*$");
 export const regexSha256sum = new RegExp("^[\\da-fA-F]{64}$");
 
 export function paramCheck(
@@ -16,7 +16,7 @@ export function paramCheck(
     !regexVersion.test(paramVersion)
   )
     throw new Error(
-      'Version parameter is not "latest" nor a valid semver format.',
+      'Version parameter is neither "latest" nor a version number, such as 11.3.2.',
     );
 
   // Validate sha256sum parameter
