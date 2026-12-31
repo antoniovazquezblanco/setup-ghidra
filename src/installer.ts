@@ -13,7 +13,7 @@ async function downloadZip(url: string): Promise<string> {
   // for network errors, server errors and requests that were refused for being
   // too many or too slow. Retrying on top of that was never effective, as the
   // errors it raises do not have the shape the retry checked for...
-  let assetPath = await tc.downloadTool(url);
+  const assetPath = await tc.downloadTool(url);
 
   // Distributions are always zip archives, whatever their url looks like. The
   // extension is not taken from the url because it may have no extension at
@@ -133,13 +133,13 @@ export async function installFromUrl(
 
   // Tool is not in cache, install it...
   console.info(`Downloading Ghidra from ${redactUrl(url)}`);
-  let assetPath = await downloadZip(url);
+  const assetPath = await downloadZip(url);
   let extractedPath: string | undefined;
 
   try {
     if (sha256sum != "skip") {
       console.info(`Verifying downloaded file hash...`);
-      let fileHash = await calculateSha256Hash(assetPath);
+      const fileHash = await calculateSha256Hash(assetPath);
       console.info(`Downloaded file sha256sum is ${fileHash}`);
       // Hexadecimal sums are written both in lower and upper case, but the hash
       // computed above is always lower case...
