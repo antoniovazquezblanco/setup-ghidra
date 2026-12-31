@@ -41816,9 +41816,27 @@ async function calculateSha256Hash(filePath) {
         stream.on("error", (error) => reject(error));
     });
 }
+/**
+ * Derive the tool cache version that identifies a download.
+ *
+ * The tool cache only looks up versions that are valid semver. Anything else
+ * is taken as a version range and matched against the semver directories found
+ * in the cache, so a bare hash would be stored but never found again. The hash
+ * is therefore carried in the prerelease part of a placeholder version.
+ *
+ * The expected sha256sum is part of the identity so that a download that was
+ * cached unverified (sha256sum "skip") is never handed to a run that asked for
+ * it to be verified.
+ */
+function getCacheVersion(url, sha256sum) {
+    const id = __WEBPACK_EXTERNAL_MODULE_crypto_createHash__("sha1")
+        .update(`${url}\n${sha256sum.toLowerCase()}`)
+        .digest("hex");
+    return `0.0.0-sha1-${id}`;
+}
 async function installFromUrl(url, sha256sum) {
-    // Decide on a tool version based on the url...
-    const version = __WEBPACK_EXTERNAL_MODULE_crypto_createHash__("sha1").update(url).digest("hex");
+    // Decide on a tool version based on the url and the expected sum...
+    const version = getCacheVersion(url, sha256sum);
     // Check if the tool is in the cache...
     let ghidraPath = find("ghidra", version);
     if (ghidraPath) {
