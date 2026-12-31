@@ -41827,12 +41827,23 @@ async function calculateSha256Hash(filePath) {
  * The expected sha256sum is part of the identity so that a download that was
  * cached unverified (sha256sum "skip") is never handed to a run that asked for
  * it to be verified.
+ *
+ * The url may hold credentials, as signed urls do, so it is only ever stored
+ * hashed. The hash does not protect anything, it only has to tell downloads
+ * apart, but SHA-256 is used all the same: SHA-1 is deprecated and code
+ * scanning flags it whenever the data it is given may be secret.
+ *
+ * Ghidra has paths of over a hundred characters and Windows limits paths to
+ * 260, so the hash is cut short to leave room for them below the tool cache.
+ * Sixteen hexadecimal characters are plenty to tell apart the few downloads
+ * that a runner sees.
  */
 function getCacheVersion(url, sha256sum) {
-    const id = __WEBPACK_EXTERNAL_MODULE_crypto_createHash__("sha1")
+    const id = __WEBPACK_EXTERNAL_MODULE_crypto_createHash__("sha256")
         .update(`${url}\n${sha256sum.toLowerCase()}`)
-        .digest("hex");
-    return `0.0.0-sha1-${id}`;
+        .digest("hex")
+        .slice(0, 16);
+    return `0.0.0-sha-${id}`;
 }
 async function installFromUrl(url, sha256sum) {
     // Decide on a tool version based on the url and the expected sum...
