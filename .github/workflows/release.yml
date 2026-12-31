@@ -18,12 +18,16 @@ jobs:
           fetch-depth: 0
 
       - name: Update major version tag
+        env:
+          # Passed in the environment, never written into the script: a tag
+          # name is free text, and an expression is replaced before the shell
+          # parses it, so a tag could otherwise run commands with this token.
+          TAG_NAME: ${{ github.event.release.tag_name }}
         run: |
-          TAG_NAME="${{ github.event.release.tag_name }}"
           if [[ $TAG_NAME =~ ^v([0-9]+)\. ]]; then
             MAJOR=${BASH_REMATCH[1]}
             git config --global user.name "github-actions[bot]"
             git config --global user.email "github-actions[bot]@users.noreply.github.com"
-            git tag -f v$MAJOR $TAG_NAME
-            git push origin v$MAJOR --force
+            git tag -f "v$MAJOR" "$TAG_NAME"
+            git push origin "v$MAJOR" --force
           fi
