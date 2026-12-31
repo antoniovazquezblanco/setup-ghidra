@@ -21,10 +21,11 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "build": "ncc build src/setup-ghidra.ts",
+    "build": "ncc build src/index.ts",
     "format": "prettier --write **/*.ts",
     "format-check": "prettier --check **/*.ts",
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
+    "test:live": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --testPathIgnorePatterns \"/node_modules/\" --testPathPatterns \"[.]live[.]\"",
     "ncu": "node node_modules/npm-check-updates/build/cli.js -u"
   },
   "devDependencies": {
@@ -34,7 +35,8 @@
     "npm-check-updates": "^23.1.1",
     "prettier": "^3.10.3",
     "ts-jest": "^29.4.16",
-    "ts-node": "^10.9.2"
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3"
   },
   "dependencies": {
     "@actions/core": "^3.0.1",

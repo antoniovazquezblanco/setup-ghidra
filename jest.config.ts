@@ -14,6 +14,9 @@ const config: Config = {
     "^(\\.{1,2}/.*)\\.js$": "$1",
   },
   setupFiles: ["<rootDir>/jest.setup.ts"],
+  // Tests of the live services take minutes and need the network, so they are
+  // not part of a plain run. See the test:live script.
+  testPathIgnorePatterns: ["/node_modules/", "[.]live[.]"],
   verbose: true,
   collectCoverage: true,
   coverageDirectory: "coverage",

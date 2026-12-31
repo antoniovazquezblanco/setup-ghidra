@@ -6,7 +6,7 @@ import * as github_helper from "./github_helper.js";
 import * as installer from "./installer.js";
 import { paramCheck, regexSha256sum } from "./params.js";
 
-async function run() {
+export async function run() {
   try {
     // Collect action parameters
     let paramDownloadUrl = core.getInput("download_url");
@@ -81,5 +81,3 @@ async function run() {
     core.setFailed((err as Error).message);
   }
 }
-
-run();
