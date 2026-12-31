@@ -121,8 +121,13 @@ steps:
       sha256sum: 293f60e04fa480315d2c467f4b2b4b10b3b6b5c8a8416bf7167fe082406e3be8
 ```
 
-The archive has to be a zip that holds the distribution in a single folder, as
-the ones of the official releases do.
+The archive has to be a zip with a Ghidra distribution in it, which is
+recognised by its `ghidraRun` launcher: either at the top of the archive or in
+the one folder that holds it, as in the official releases. The action fails if
+it finds no distribution, or more than one.
+
+Pre-signed urls work. The action does not print the values in their query
+string or their user information, and asks the runner to mask them.
 
 **Reference:**
 
