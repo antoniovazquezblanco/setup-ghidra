@@ -103,6 +103,20 @@ export function findGhidraRoot(extractedDir: string): string {
   return path.join(extractedDir, candidates[0]);
 }
 
+/**
+ * Remove a file or folder that is no longer needed. Failing to do so, which
+ * happens on Windows while a virus scanner holds a file, must not fail an
+ * installation that has otherwise worked: the runner cleans its temporary
+ * folder when the job ends.
+ */
+function discard(target: string) {
+  try {
+    fs.rmSync(target, { recursive: true, force: true });
+  } catch (error) {
+    core.debug(`Could not remove '${target}': ${(error as Error).message}`);
+  }
+}
+
 export async function installFromUrl(
   url: string,
   sha256sum: string,
@@ -123,26 +137,34 @@ export async function installFromUrl(
   // Tool is not in cache, install it...
   console.info(`Downloading Ghidra from ${redactUrl(url)}`);
   let assetPath = await downloadZip(url);
+  let extractedPath: string | undefined;
 
-  if (sha256sum != "skip") {
-    console.info(`Verifying downloaded file hash...`);
-    let fileHash = await calculateSha256Hash(assetPath);
-    console.info(`Downloaded file sha256sum is ${fileHash}`);
-    // Hexadecimal sums are written both in lower and upper case, but the hash
-    // computed above is always lower case...
-    if (fileHash != sha256sum.toLowerCase())
-      throw new Error("File validation error! SHA256 sum does not match!");
+  try {
+    if (sha256sum != "skip") {
+      console.info(`Verifying downloaded file hash...`);
+      let fileHash = await calculateSha256Hash(assetPath);
+      console.info(`Downloaded file sha256sum is ${fileHash}`);
+      // Hexadecimal sums are written both in lower and upper case, but the hash
+      // computed above is always lower case...
+      if (fileHash != sha256sum.toLowerCase())
+        throw new Error("File validation error! SHA256 sum does not match!");
+    }
+
+    console.info(`Extracting Ghidra in ${assetPath}...`);
+    extractedPath = await tc.extractZip(assetPath, undefined);
+
+    console.info(`Locating real Ghidra folder...`);
+    ghidraPath = findGhidraRoot(extractedPath);
+
+    // Let the cache know...
+    console.info(`Caching Ghidra in ${ghidraPath}...`);
+    return await tc.cacheDir(ghidraPath, "ghidra", version);
+  } finally {
+    // The archive and its extraction are only needed to fill the cache, and
+    // together they take about as much room as the cache entry itself...
+    discard(assetPath);
+    if (extractedPath) discard(extractedPath);
   }
-
-  console.info(`Extracting Ghidra in ${assetPath}...`);
-  ghidraPath = await tc.extractZip(assetPath, undefined);
-
-  console.info(`Locating real Ghidra folder...`);
-  ghidraPath = findGhidraRoot(ghidraPath);
-
-  // Let the cache know...
-  console.info(`Caching Ghidra in ${ghidraPath}...`);
-  return await tc.cacheDir(ghidraPath, "ghidra", version);
 }
 
 /**
