@@ -5,6 +5,7 @@ import * as core from "@actions/core";
 import * as github_helper from "./github_helper.js";
 import * as installer from "./installer.js";
 import { paramCheck, regexSha256sum } from "./params.js";
+import { maskUrlSecrets, redactUrl } from "./url.js";
 
 async function run() {
   try {
@@ -16,10 +17,16 @@ async function run() {
     let paramSha256sum = core.getInput("sha256sum");
     let paramAuthToken = core.getInput("auth_token");
 
+    // A url may carry credentials, such as the signature of a pre-signed one...
+    maskUrlSecrets(paramDownloadUrl);
+
     // Log the inputs so that a job log is enough to tell what the action was
-    // asked to do. The auth token is never printed, only whether one was given.
+    // asked to do. The auth token is never printed, only whether one was given
+    // and the credentials of the url are left out.
     core.startGroup("Action inputs");
-    core.info(`download_url: ${paramDownloadUrl || "(empty)"}`);
+    core.info(
+      `download_url: ${paramDownloadUrl ? redactUrl(paramDownloadUrl) : "(empty)"}`,
+    );
     core.info(`owner: ${paramOwner}`);
     core.info(`repo: ${paramRepo}`);
     core.info(`version: ${paramVersion}`);

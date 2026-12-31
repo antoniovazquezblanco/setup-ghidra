@@ -35513,7 +35513,7 @@ function exportVariable(name, val) {
  * ```
  */
 function core_setSecret(secret) {
-    core_issueCommand('add-mask', {}, secret);
+    issueCommand('add-mask', {}, secret);
 }
 /**
  * Prepends inputPath to the PATH (for this action and future actions)
@@ -41786,6 +41786,70 @@ function _unique(values) {
     return Array.from(new Set(values));
 }
 //# sourceMappingURL=tool-cache.js.map
+;// ./src/url.ts
+// SPDX-FileCopyrightText: 2026 Antonio Vázquez Blanco
+// SPDX-License-Identifier: MIT
+
+/**
+ * Shorter values are not masked: they are not secret enough to be worth it and
+ * masking them would hide every other appearance of words such as "true".
+ */
+const MIN_SECRET_LENGTH = 8;
+/**
+ * Describe a url in logs without what may be secret in it.
+ *
+ * Pre-signed urls carry their credentials in the query string and some urls
+ * carry them as user information. The names of the query parameters are kept
+ * as they help to tell what the url is.
+ */
+function redactUrl(value) {
+    let url;
+    try {
+        url = new URL(value);
+    }
+    catch {
+        return "(invalid url)";
+    }
+    url.username = "";
+    url.password = "";
+    url.hash = "";
+    for (const key of new Set(url.searchParams.keys())) {
+        url.searchParams.set(key, "***");
+    }
+    return url.toString();
+}
+/**
+ * Obtain the parts of a url that are likely to be credentials.
+ */
+function getUrlSecrets(value) {
+    let url;
+    try {
+        url = new URL(value);
+    }
+    catch {
+        return [];
+    }
+    const secrets = new Set();
+    const add = (secret) => {
+        if (secret.length >= MIN_SECRET_LENGTH)
+            secrets.add(secret);
+    };
+    add(url.username);
+    add(url.password);
+    add(url.search.slice(1));
+    for (const [, parameter] of url.searchParams)
+        add(parameter);
+    return [...secrets];
+}
+/**
+ * Make the runner mask the credentials of a url wherever they are printed,
+ * including the messages of the tools that are given the url.
+ */
+function maskUrlSecrets(value) {
+    for (const secret of getUrlSecrets(value))
+        core_setSecret(secret);
+}
+
 ;// ./src/installer.ts
 // SPDX-FileCopyrightText: 2026 Antonio Vázquez Blanco
 // SPDX-License-Identifier: MIT
@@ -41795,17 +41859,18 @@ function _unique(values) {
 
 
 
-async function downloadWithExtension(url) {
-    const extension = __WEBPACK_EXTERNAL_MODULE_path_extname__(url);
+
+async function downloadZip(url) {
     let assetPath = await retryWithBackoff(() => downloadTool(url), (error) => {
         const status = error?.statusCode ?? error?.status;
         return typeof status === "number" && status >= 500;
     });
-    if (__WEBPACK_EXTERNAL_MODULE_path_extname__(assetPath) !== extension) {
-        __WEBPACK_EXTERNAL_MODULE_fs_renameSync__(assetPath, assetPath + extension);
-        return assetPath + extension;
-    }
-    return assetPath;
+    // Distributions are always zip archives, whatever their url looks like. The
+    // extension is not taken from the url because it may have no extension at
+    // all or end in a query string, such as the signed urls of many mirrors.
+    // Extractors on some platforms refuse archives that are not named .zip...
+    __WEBPACK_EXTERNAL_MODULE_fs_renameSync__(assetPath, assetPath + ".zip");
+    return assetPath + ".zip";
 }
 async function calculateSha256Hash(filePath) {
     return new Promise((resolve, reject) => {
@@ -41846,6 +41911,8 @@ function getCacheVersion(url, sha256sum) {
     return `0.0.0-sha-${id}`;
 }
 async function installFromUrl(url, sha256sum) {
+    // The url may carry credentials that must stay out of the logs...
+    maskUrlSecrets(url);
     // Decide on a tool version based on the url and the expected sum...
     const version = getCacheVersion(url, sha256sum);
     // Check if the tool is in the cache...
@@ -41855,8 +41922,8 @@ async function installFromUrl(url, sha256sum) {
         return ghidraPath;
     }
     // Tool is not in cache, install it...
-    console.info(`Downloading Ghidra from ${url}`);
-    let assetPath = await downloadWithExtension(url);
+    console.info(`Downloading Ghidra from ${redactUrl(url)}`);
+    let assetPath = await downloadZip(url);
     if (sha256sum != "skip") {
         console.info(`Verifying downloaded file hash...`);
         let fileHash = await calculateSha256Hash(assetPath);
@@ -41953,6 +42020,7 @@ function paramCheck(paramVersion, paramSha256sum, paramDownloadUrl) {
 
 
 
+
 async function run() {
     try {
         // Collect action parameters
@@ -41962,10 +42030,13 @@ async function run() {
         let paramVersion = getInput("version");
         let paramSha256sum = getInput("sha256sum");
         let paramAuthToken = getInput("auth_token");
+        // A url may carry credentials, such as the signature of a pre-signed one...
+        maskUrlSecrets(paramDownloadUrl);
         // Log the inputs so that a job log is enough to tell what the action was
-        // asked to do. The auth token is never printed, only whether one was given.
+        // asked to do. The auth token is never printed, only whether one was given
+        // and the credentials of the url are left out.
         startGroup("Action inputs");
-        info(`download_url: ${paramDownloadUrl || "(empty)"}`);
+        info(`download_url: ${paramDownloadUrl ? redactUrl(paramDownloadUrl) : "(empty)"}`);
         info(`owner: ${paramOwner}`);
         info(`repo: ${paramRepo}`);
         info(`version: ${paramVersion}`);

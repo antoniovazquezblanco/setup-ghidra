@@ -7,9 +7,9 @@ import * as path from "path";
 import * as fs from "fs";
 import * as crypto from "crypto";
 import { retryWithBackoff } from "./retry.js";
+import { maskUrlSecrets, redactUrl } from "./url.js";
 
-async function downloadWithExtension(url: string): Promise<string> {
-  const extension = path.extname(url);
+async function downloadZip(url: string): Promise<string> {
   let assetPath = await retryWithBackoff(
     () => tc.downloadTool(url),
     (error: any) => {
@@ -17,11 +17,13 @@ async function downloadWithExtension(url: string): Promise<string> {
       return typeof status === "number" && status >= 500;
     },
   );
-  if (path.extname(assetPath) !== extension) {
-    fs.renameSync(assetPath, assetPath + extension);
-    return assetPath + extension;
-  }
-  return assetPath;
+
+  // Distributions are always zip archives, whatever their url looks like. The
+  // extension is not taken from the url because it may have no extension at
+  // all or end in a query string, such as the signed urls of many mirrors.
+  // Extractors on some platforms refuse archives that are not named .zip...
+  fs.renameSync(assetPath, assetPath + ".zip");
+  return assetPath + ".zip";
 }
 
 async function calculateSha256Hash(filePath: string): Promise<string> {
@@ -70,6 +72,9 @@ export async function installFromUrl(
   url: string,
   sha256sum: string,
 ): Promise<string> {
+  // The url may carry credentials that must stay out of the logs...
+  maskUrlSecrets(url);
+
   // Decide on a tool version based on the url and the expected sum...
   const version = getCacheVersion(url, sha256sum);
 
@@ -81,8 +86,8 @@ export async function installFromUrl(
   }
 
   // Tool is not in cache, install it...
-  console.info(`Downloading Ghidra from ${url}`);
-  let assetPath = await downloadWithExtension(url);
+  console.info(`Downloading Ghidra from ${redactUrl(url)}`);
+  let assetPath = await downloadZip(url);
 
   if (sha256sum != "skip") {
     console.info(`Verifying downloaded file hash...`);
