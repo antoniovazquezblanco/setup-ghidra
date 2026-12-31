@@ -3,8 +3,7 @@
 
 import * as core from "@actions/core";
 import { GitHub, getOctokitOptions } from "@actions/github/lib/utils";
-import { retryWithBackoff } from "./retry.js";
-import { MAX_TOTAL_RETRY_DELAY_MS } from "./retry.js";
+import { MAX_TOTAL_RETRY_DELAY_MS, retryWithBackoff } from "./retry.js";
 
 /**
  * Subset of the GitHub API that is needed to locate a release.

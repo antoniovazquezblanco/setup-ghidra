@@ -40854,7 +40854,6 @@ async function retryWithBackoff(fn, isRetryable) {
 
 
 
-
 /**
  * Releases are looked up in github.com whatever server the workflow runs on,
  * as the default repository only exists there.
@@ -41988,25 +41987,25 @@ async function installFromUrl(url, sha256sum) {
         return ghidraPath;
     }
     // Tool is not in cache, install it...
-    console.info(`Downloading Ghidra from ${redactUrl(url)}`);
+    info(`Downloading Ghidra from ${redactUrl(url)}`);
     const assetPath = await downloadZip(url);
     let extractedPath;
     try {
         if (sha256sum != "skip") {
-            console.info(`Verifying downloaded file hash...`);
+            info(`Verifying downloaded file hash...`);
             const fileHash = await calculateSha256Hash(assetPath);
-            console.info(`Downloaded file sha256sum is ${fileHash}`);
+            info(`Downloaded file sha256sum is ${fileHash}`);
             // Hexadecimal sums are written both in lower and upper case, but the hash
             // computed above is always lower case...
             if (fileHash != sha256sum.toLowerCase())
                 throw new Error("File validation error! SHA256 sum does not match!");
         }
-        console.info(`Extracting Ghidra in ${assetPath}...`);
+        info(`Extracting Ghidra in ${assetPath}...`);
         extractedPath = await extractZip(assetPath, undefined);
-        console.info(`Locating real Ghidra folder...`);
+        info(`Locating real Ghidra folder...`);
         ghidraPath = findGhidraRoot(extractedPath);
         // Let the cache know...
-        console.info(`Caching Ghidra in ${ghidraPath}...`);
+        info(`Caching Ghidra in ${ghidraPath}...`);
         return await cacheDir(ghidraPath, "ghidra", version);
     }
     finally {
