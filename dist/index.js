@@ -40916,11 +40916,24 @@ async function getRelease(api, owner, repo, version) {
         return getReleaseByTag(api, owner, repo, version);
     }
 }
+/**
+ * The API answers with a bare "Not Found" when there is no such release and
+ * also when the repository does not exist, neither of which says what was
+ * looked for. Say it, and what the inputs have to look like.
+ */
+function explainNotFound(error, what, hint) {
+    if (error?.status === 404) {
+        throw new Error(`Could not find ${what}: ${error.message}. ${hint} Check the owner, repo and version inputs.`, { cause: error });
+    }
+    throw error;
+}
 async function getLatestRelease(api, owner, repo) {
-    let response = await api.rest.repos.getLatestRelease({
+    let response = await api.rest.repos
+        .getLatestRelease({
         owner: owner,
         repo: repo,
-    });
+    })
+        .catch((error) => explainNotFound(error, `a latest release in '${owner}/${repo}'`, "The latest release is the newest published one that is neither a draft nor a pre-release."));
     if (response.status != 200) {
         throw new Error(`Could not get the latest release from repo '${repo}' by the owner '${owner}'! Response status was ${response.status}...`);
     }
@@ -40928,11 +40941,13 @@ async function getLatestRelease(api, owner, repo) {
 }
 async function getReleaseByTag(api, owner, repo, tag) {
     let tagName = `Ghidra_${tag}_build`;
-    let response = await api.rest.repos.getReleaseByTag({
+    let response = await api.rest.repos
+        .getReleaseByTag({
         owner: owner,
         repo: repo,
         tag: tagName,
-    });
+    })
+        .catch((error) => explainNotFound(error, `the release tagged '${tagName}' in '${owner}/${repo}'`, "Versions are looked up as releases tagged Ghidra_<version>_build."));
     if (response.status != 200) {
         throw new Error(`Could not find tag '${tagName}' in repo '${repo}' by the owner '${owner}'! Response status was ${response.status}...`);
     }

@@ -42,15 +42,38 @@ async function getRelease(
   }
 }
 
+/**
+ * The API answers with a bare "Not Found" when there is no such release and
+ * also when the repository does not exist, neither of which says what was
+ * looked for. Say it, and what the inputs have to look like.
+ */
+function explainNotFound(error: any, what: string, hint: string): never {
+  if (error?.status === 404) {
+    throw new Error(
+      `Could not find ${what}: ${error.message}. ${hint} Check the owner, repo and version inputs.`,
+      { cause: error },
+    );
+  }
+  throw error;
+}
+
 async function getLatestRelease(
   api: ReleaseApi,
   owner: string,
   repo: string,
 ): Promise<any> {
-  let response = await api.rest.repos.getLatestRelease({
-    owner: owner,
-    repo: repo,
-  });
+  let response = await api.rest.repos
+    .getLatestRelease({
+      owner: owner,
+      repo: repo,
+    })
+    .catch((error: any) =>
+      explainNotFound(
+        error,
+        `a latest release in '${owner}/${repo}'`,
+        "The latest release is the newest published one that is neither a draft nor a pre-release.",
+      ),
+    );
   if (response.status != 200) {
     throw new Error(
       `Could not get the latest release from repo '${repo}' by the owner '${owner}'! Response status was ${response.status}...`,
@@ -66,11 +89,19 @@ async function getReleaseByTag(
   tag: string,
 ): Promise<any> {
   let tagName = `Ghidra_${tag}_build`;
-  let response = await api.rest.repos.getReleaseByTag({
-    owner: owner,
-    repo: repo,
-    tag: tagName,
-  });
+  let response = await api.rest.repos
+    .getReleaseByTag({
+      owner: owner,
+      repo: repo,
+      tag: tagName,
+    })
+    .catch((error: any) =>
+      explainNotFound(
+        error,
+        `the release tagged '${tagName}' in '${owner}/${repo}'`,
+        "Versions are looked up as releases tagged Ghidra_<version>_build.",
+      ),
+    );
   if (response.status != 200) {
     throw new Error(
       `Could not find tag '${tagName}' in repo '${repo}' by the owner '${owner}'! Response status was ${response.status}...`,
