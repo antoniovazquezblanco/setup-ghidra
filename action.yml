@@ -26,6 +26,8 @@ outputs:
     description: "Version of the Ghidra distribution that has been installed."
   java_version:
     description: "Java version required to build against the installed Ghidra (application.java.compiler), e.g. `25`."
+  cache-hit:
+    description: "`true` if the distribution was already in the tool cache of the runner, `false` if it had to be downloaded."
 
 runs:
   using: "node24"
