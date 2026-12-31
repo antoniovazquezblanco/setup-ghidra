@@ -7,7 +7,7 @@ import * as installer from "./installer.js";
 import { paramCheck, regexSha256sum } from "./params.js";
 import { maskUrlSecrets, redactUrl } from "./url.js";
 
-async function run() {
+export async function run() {
   try {
     // Collect action parameters
     let paramDownloadUrl = core.getInput("download_url");
@@ -93,5 +93,3 @@ async function run() {
     core.setFailed((err as Error).message);
   }
 }
-
-run();

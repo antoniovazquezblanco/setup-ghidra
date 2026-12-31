@@ -93,9 +93,14 @@ jobs:
 
       - name: Test
         run: npm test
+
+      # These query the GitHub API and install a release of Ghidra, which needs
+      # the network and takes minutes, so they run apart from the tests above.
+      - name: Test against GitHub
+        run: npm run test:live
         env:
-          # Tests query the GitHub API. Authenticating them avoids the low rate
-          # limits that unauthenticated requests get in shared runners.
+          # Authenticating them avoids the low rate limits that unauthenticated
+          # requests get in shared runners.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload coverage
