@@ -12,6 +12,28 @@ describe("Parameter check with a release lookup", () => {
     expect(() => paramCheck(v, "online")).not.toThrow();
   });
 
+  it.each(["1.2.3.4.5", "0", "10.0.0"])("Accepts version %s", (v) => {
+    expect(() => paramCheck(v, "online")).not.toThrow();
+  });
+
+  it.each(["1.", ".1", "1..2", "1.2.x", " 1.2"])(
+    "Rejects the malformed version '%s'",
+    (v) => {
+      expect(() => paramCheck(v, "online")).toThrow(/Version parameter/);
+    },
+  );
+
+  it("Gives an example of a version and does not call it semver", () => {
+    let message = "";
+    try {
+      paramCheck("newest", "online");
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain("11.3.2");
+    expect(message).not.toMatch(/semver/i);
+  });
+
   it.each(["", "v11.3.2", "11.3.2-beta", "newest"])(
     "Rejects version '%s'",
     (v) => {

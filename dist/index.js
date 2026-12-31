@@ -42078,14 +42078,14 @@ function isCached(url, sha256sum) {
 ;// ./src/params.ts
 // SPDX-FileCopyrightText: 2026 Antonio Vázquez Blanco
 // SPDX-License-Identifier: MIT
-const regexVersion = new RegExp("^\\d+(\\.\\d+)*(\\.\\d+)*$");
+const regexVersion = new RegExp("^\\d+(\\.\\d+)*$");
 const regexSha256sum = new RegExp("^[\\da-fA-F]{64}$");
 function paramCheck(paramVersion, paramSha256sum, paramDownloadUrl) {
     // Validate version parameter
     if (!paramDownloadUrl &&
         paramVersion != "latest" &&
         !regexVersion.test(paramVersion))
-        throw new Error('Version parameter is not "latest" nor a valid semver format.');
+        throw new Error('Version parameter is neither "latest" nor a version number, such as 11.3.2.');
     // Validate sha256sum parameter
     if (paramDownloadUrl &&
         paramSha256sum != "skip" &&
