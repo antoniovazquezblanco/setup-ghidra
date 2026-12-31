@@ -187,3 +187,11 @@ export function getRequiredJavaVersion(ghidraPath: string): string {
     "the Java version required by the installed Ghidra",
   );
 }
+
+/**
+ * Whether installFromUrl is going to find the distribution in the tool cache
+ * of the runner instead of downloading it.
+ */
+export function isCached(url: string, sha256sum: string): boolean {
+  return tc.find("ghidra", getCacheVersion(url, sha256sum)) !== "";
+}

@@ -62,6 +62,9 @@ async function run() {
       paramSha256sum = sha256sum;
     }
 
+    // Find out whether there is anything to download before installing...
+    let cacheHit = installer.isCached(paramDownloadUrl, paramSha256sum);
+
     // Install Ghidra
     let ghidraPath = await installer.installFromUrl(
       paramDownloadUrl,
@@ -76,12 +79,14 @@ async function run() {
     core.setOutput("version", version);
     let javaVersion = installer.getRequiredJavaVersion(ghidraPath);
     core.setOutput("java_version", javaVersion);
+    core.setOutput("cache-hit", cacheHit ? "true" : "false");
 
     // Log the outputs so that they may be compared against the inputs that
     // produced them.
     core.startGroup("Action outputs");
     core.info(`version: ${version || "(unknown)"}`);
     core.info(`java_version: ${javaVersion || "(unknown)"}`);
+    core.info(`cache-hit: ${cacheHit}`);
     core.info(`GHIDRA_INSTALL_DIR: ${ghidraPath}`);
     core.endGroup();
   } catch (err) {

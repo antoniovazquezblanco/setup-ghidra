@@ -149,3 +149,4 @@ For a full reference of action parameters see [action.yml](action.yml)
 | -------------- | ----------------------------------------------------------------------------------------------------- |
 | `version`      | Version of the Ghidra distribution that has been installed, e.g. `11.3.2`.                            |
 | `java_version` | Java version required to build against the installed Ghidra (`application.java.compiler`), e.g. `25`. |
+| `cache-hit`    | `true` if the distribution was already in the tool cache of the runner, `false` if it was downloaded. |

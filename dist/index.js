@@ -42034,6 +42034,13 @@ function getInstalledVersion(ghidraPath) {
 function getRequiredJavaVersion(ghidraPath) {
     return readApplicationProperty(ghidraPath, ["application.java.compiler", "application.java.min"], "a Java version", "the Java version required by the installed Ghidra");
 }
+/**
+ * Whether installFromUrl is going to find the distribution in the tool cache
+ * of the runner instead of downloading it.
+ */
+function isCached(url, sha256sum) {
+    return find("ghidra", getCacheVersion(url, sha256sum)) !== "";
+}
 
 ;// ./src/params.ts
 // SPDX-FileCopyrightText: 2026 Antonio Vázquez Blanco
@@ -42107,6 +42114,8 @@ async function run() {
                 throw new Error("Could not obtain an SHA256 sum online!");
             paramSha256sum = sha256sum;
         }
+        // Find out whether there is anything to download before installing...
+        let cacheHit = isCached(paramDownloadUrl, paramSha256sum);
         // Install Ghidra
         let ghidraPath = await installFromUrl(paramDownloadUrl, paramSha256sum);
         // Set environmental variable
@@ -42116,11 +42125,13 @@ async function run() {
         setOutput("version", version);
         let javaVersion = getRequiredJavaVersion(ghidraPath);
         setOutput("java_version", javaVersion);
+        setOutput("cache-hit", cacheHit ? "true" : "false");
         // Log the outputs so that they may be compared against the inputs that
         // produced them.
         startGroup("Action outputs");
         info(`version: ${version || "(unknown)"}`);
         info(`java_version: ${javaVersion || "(unknown)"}`);
+        info(`cache-hit: ${cacheHit}`);
         info(`GHIDRA_INSTALL_DIR: ${ghidraPath}`);
         endGroup();
     }
