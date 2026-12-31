@@ -110,3 +110,64 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           test-script: npm test
+
+  smoke:
+    name: Smoke test (${{ matrix.os }}, ${{ matrix.source }})
+    needs: build
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        source: [release, url]
+        include:
+          - source: release
+            download_url: ""
+            sha256sum: online
+          - source: url
+            download_url: https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_11.1_build/ghidra_11.1_PUBLIC_20240607.zip
+            sha256sum: 293f60e04fa480315d2c467f4b2b4b10b3b6b5c8a8416bf7167fe082406e3be8
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Install Ghidra
+        id: first
+        uses: ./
+        with:
+          download_url: ${{ matrix.download_url }}
+          sha256sum: ${{ matrix.sha256sum }}
+
+      - name: Install Ghidra again
+        id: second
+        uses: ./
+        with:
+          auth_token: ${{ secrets.GITHUB_TOKEN }}
+          download_url: ${{ matrix.download_url }}
+          sha256sum: ${{ matrix.sha256sum }}
+
+      - name: Check the installation
+        shell: bash
+        env:
+          FIRST_HIT: ${{ steps.first.outputs.cache-hit }}
+          SECOND_HIT: ${{ steps.second.outputs.cache-hit }}
+          FIRST_VERSION: ${{ steps.first.outputs.version }}
+          SECOND_VERSION: ${{ steps.second.outputs.version }}
+          FIRST_JAVA: ${{ steps.first.outputs.java_version }}
+          SECOND_JAVA: ${{ steps.second.outputs.java_version }}
+        run: |
+          echo "first:  cache-hit=$FIRST_HIT version=$FIRST_VERSION java_version=$FIRST_JAVA"
+          echo "second: cache-hit=$SECOND_HIT version=$SECOND_VERSION java_version=$SECOND_JAVA"
+          echo "GHIDRA_INSTALL_DIR=$GHIDRA_INSTALL_DIR"
+          node -e "process.exit(require('fs').existsSync(require('path').join(process.env.GHIDRA_INSTALL_DIR, 'ghidraRun')) ? 0 : 1)"
+          [ "$FIRST_HIT" = "false" ]
+          [ "$SECOND_HIT" = "true" ]
+          [ -n "$FIRST_VERSION" ]
+          [ "$FIRST_VERSION" = "$SECOND_VERSION" ]
+          [ -n "$FIRST_JAVA" ]
+          [ "$FIRST_JAVA" = "$SECOND_JAVA" ]
