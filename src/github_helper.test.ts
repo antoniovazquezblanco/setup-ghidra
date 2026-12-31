@@ -29,12 +29,6 @@ function createNotFoundError(): Error & { status: number } {
   return error;
 }
 
-function createServerError(statusCode: number): Error & { statusCode: number } {
-  const error: any = new Error(`HTTP ${statusCode}: Internal Server Error`);
-  error.statusCode = statusCode;
-  return error;
-}
-
 /**
  * Build a release payload shaped like the ones the GitHub API returns for
  * Ghidra releases.
@@ -282,26 +276,6 @@ describe("retryWithBackoff", () => {
 
     await expect(promise).rejects.toThrow("Request failed after retrying");
     expect(fn).toHaveBeenCalledTimes(6);
-  });
-
-  test("retries on server errors (5xx)", async () => {
-    let calls = 0;
-    const fn = jest.fn(async () => {
-      calls++;
-      if (calls <= 2) throw createServerError(503);
-      return "ok";
-    });
-
-    const promise = retryWithBackoff(fn, (error: any) => {
-      const status = error?.statusCode ?? error?.status;
-      return typeof status === "number" && status >= 500;
-    });
-    await jest.advanceTimersByTimeAsync(5000);
-    await jest.advanceTimersByTimeAsync(10000);
-    const result = await promise;
-
-    expect(result).toBe("ok");
-    expect(fn).toHaveBeenCalledTimes(3);
   });
 });
 

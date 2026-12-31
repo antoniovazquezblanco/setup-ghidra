@@ -6,17 +6,14 @@ import * as core from "@actions/core";
 import * as path from "path";
 import * as fs from "fs";
 import * as crypto from "crypto";
-import { retryWithBackoff } from "./retry.js";
 import { maskUrlSecrets, redactUrl } from "./url.js";
 
 async function downloadZip(url: string): Promise<string> {
-  let assetPath = await retryWithBackoff(
-    () => tc.downloadTool(url),
-    (error: any) => {
-      const status = error?.statusCode ?? error?.status;
-      return typeof status === "number" && status >= 500;
-    },
-  );
+  // The download tool retries by itself: three attempts, a few seconds apart,
+  // for network errors, server errors and requests that were refused for being
+  // too many or too slow. Retrying on top of that was never effective, as the
+  // errors it raises do not have the shape the retry checked for...
+  let assetPath = await tc.downloadTool(url);
 
   // Distributions are always zip archives, whatever their url looks like. The
   // extension is not taken from the url because it may have no extension at
