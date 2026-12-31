@@ -40883,10 +40883,11 @@ async function retryWithBackoff(fn, isRetryable) {
                 throw error;
             }
             const delayMs = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
-            totalDelayMs += delayMs;
-            if (totalDelayMs > MAX_TOTAL_RETRY_DELAY_MS) {
-                throw new Error(`Request failed after retrying for over ${MAX_TOTAL_RETRY_DELAY_MS / 1000} seconds. Original error: ${error.message}`);
+            // Give up rather than wait for longer than the limit for the next try...
+            if (totalDelayMs + delayMs > MAX_TOTAL_RETRY_DELAY_MS) {
+                throw new Error(`Request failed after retrying for ${totalDelayMs / 1000} seconds. Original error: ${error.message}`, { cause: error });
             }
+            totalDelayMs += delayMs;
             warning(`Retryable error encountered. Retrying in ${delayMs / 1000} seconds... (attempt ${attempt + 1})`);
             await new Promise((resolve) => setTimeout(resolve, delayMs));
             attempt++;
@@ -40897,6 +40898,7 @@ async function retryWithBackoff(fn, isRetryable) {
 ;// ./src/github_helper.ts
 // SPDX-FileCopyrightText: 2026 Antonio Vázquez Blanco
 // SPDX-License-Identifier: MIT
+
 
 
 
@@ -40957,10 +40959,53 @@ function getReleaseSha256sum(release) {
     }
     return match[1];
 }
+const rateLimitHint = "Pass an auth_token, such as ${{ github.token }} or ${{ secrets.GITHUB_TOKEN }}, to raise the limit.";
+/**
+ * Whether GitHub refused a request for making too many. A primary limit is
+ * reported with a 403, or a 429, and a secondary one as a 403 whose message
+ * says so.
+ */
+function isRateLimited(error) {
+    return (error?.status === 429 ||
+        (error?.status === 403 && /rate limit/i.test(error?.message ?? "")));
+}
+/**
+ * When the allowance that was used up comes back, if the response says that it
+ * was used up.
+ */
+function getAllowanceReset(error) {
+    const headers = error?.response?.headers;
+    if (String(headers?.["x-ratelimit-remaining"]) !== "0")
+        return undefined;
+    const epochSeconds = Number(headers?.["x-ratelimit-reset"]);
+    return Number.isFinite(epochSeconds)
+        ? new Date(epochSeconds * 1000)
+        : undefined;
+}
+function explainRateLimit(error) {
+    const reset = getAllowanceReset(error);
+    const when = reset ? ` It resets at ${reset.toISOString()}.` : "";
+    return `GitHub API rate limit exceeded.${when} ${rateLimitHint}`;
+}
 async function retryOnRateLimit(fn) {
-    return retryWithBackoff(fn, (error) => {
-        return error?.status === 403 && error?.message?.includes("rate limit");
-    });
+    try {
+        return await retryWithBackoff(fn, (error) => {
+            if (!isRateLimited(error))
+                return false;
+            // Unauthenticated requests get an hourly allowance, so waiting for it
+            // to come back is only worth it when that is about to happen...
+            const reset = getAllowanceReset(error);
+            return (reset === undefined ||
+                reset.getTime() - Date.now() <= MAX_TOTAL_RETRY_DELAY_MS);
+        });
+    }
+    catch (error) {
+        // The retry wraps what it gives up on, so look at the cause as well...
+        const limited = [error, error?.cause].find(isRateLimited);
+        if (!limited)
+            throw error;
+        throw new Error(explainRateLimit(limited), { cause: error });
+    }
 }
 async function getReleaseInfoWithApi(api, owner, repo, version) {
     const release = await retryOnRateLimit(() => getRelease(api, owner, repo, version));

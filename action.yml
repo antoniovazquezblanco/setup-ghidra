@@ -18,7 +18,8 @@ inputs:
     description: 'SHA256 sum to check the release against. You may use the keywords "skip" to not perform any check or "online" to get the sum from release notes.'
     default: "online"
   auth_token:
-    description: "GitHub token for authentication."
+    description: "GitHub token used to look up releases. Requests without one get a small hourly allowance that shared runners often use up."
+    default: "${{ github.token }}"
 
 outputs:
   version:

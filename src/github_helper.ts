@@ -5,6 +5,7 @@ import * as core from "@actions/core";
 import { Octokit } from "@octokit/rest";
 import { getOctokitOptions } from "@actions/github/lib/utils";
 import { retryWithBackoff } from "./retry.js";
+import { MAX_TOTAL_RETRY_DELAY_MS } from "./retry.js";
 
 /**
  * Subset of the GitHub API that is needed to locate a release.
@@ -102,10 +103,58 @@ function getReleaseSha256sum(release: any): string {
   return match[1];
 }
 
+const rateLimitHint =
+  "Pass an auth_token, such as ${{ github.token }} or ${{ secrets.GITHUB_TOKEN }}, to raise the limit.";
+
+/**
+ * Whether GitHub refused a request for making too many. A primary limit is
+ * reported with a 403, or a 429, and a secondary one as a 403 whose message
+ * says so.
+ */
+function isRateLimited(error: any): boolean {
+  return (
+    error?.status === 429 ||
+    (error?.status === 403 && /rate limit/i.test(error?.message ?? ""))
+  );
+}
+
+/**
+ * When the allowance that was used up comes back, if the response says that it
+ * was used up.
+ */
+function getAllowanceReset(error: any): Date | undefined {
+  const headers = error?.response?.headers;
+  if (String(headers?.["x-ratelimit-remaining"]) !== "0") return undefined;
+  const epochSeconds = Number(headers?.["x-ratelimit-reset"]);
+  return Number.isFinite(epochSeconds)
+    ? new Date(epochSeconds * 1000)
+    : undefined;
+}
+
+function explainRateLimit(error: any): string {
+  const reset = getAllowanceReset(error);
+  const when = reset ? ` It resets at ${reset.toISOString()}.` : "";
+  return `GitHub API rate limit exceeded.${when} ${rateLimitHint}`;
+}
+
 export async function retryOnRateLimit<T>(fn: () => Promise<T>): Promise<T> {
-  return retryWithBackoff(fn, (error: any) => {
-    return error?.status === 403 && error?.message?.includes("rate limit");
-  });
+  try {
+    return await retryWithBackoff(fn, (error: any) => {
+      if (!isRateLimited(error)) return false;
+      // Unauthenticated requests get an hourly allowance, so waiting for it
+      // to come back is only worth it when that is about to happen...
+      const reset = getAllowanceReset(error);
+      return (
+        reset === undefined ||
+        reset.getTime() - Date.now() <= MAX_TOTAL_RETRY_DELAY_MS
+      );
+    });
+  } catch (error: any) {
+    // The retry wraps what it gives up on, so look at the cause as well...
+    const limited = [error, error?.cause].find(isRateLimited);
+    if (!limited) throw error;
+    throw new Error(explainRateLimit(limited), { cause: error });
+  }
 }
 
 export async function getReleaseInfoWithApi(

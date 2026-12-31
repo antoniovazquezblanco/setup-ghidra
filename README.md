@@ -137,9 +137,10 @@ For a full reference of action parameters see [action.yml](action.yml)
     # hexadecimal string is expected.
     sha256sum: "online"
 
-    # Github authentication token to avoid API limiting.
-    # This is optional.
-    auth_token: ${{ secrets.GITHUB_TOKEN }}
+    # Github authentication token used to look up releases. Requests without a
+    # token get a small hourly allowance that shared runners often use up.
+    # This is optional. By default the token of the workflow is used.
+    auth_token: ${{ github.token }}
 ```
 
 ## Outputs
