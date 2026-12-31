@@ -4,7 +4,7 @@ description: "Setup Ghidra environment"
 
 inputs:
   download_url:
-    description: "Direct download url to a Ghidra distribution archive."
+    description: "Direct download url to a Ghidra distribution archive (a zip). The sha256sum input has to be a sum or `skip` with it."
   owner:
     description: "Owner of the repository to fetch Ghidra from."
     default: "NationalSecurityAgency"

@@ -17,11 +17,11 @@ The action will fail if no matching versions are found.
 
 **Basic:**
 
-This example just clones your code, setups Ghidra from the oficial repo to the latest release found and setups the java version it requires.
+This example just clones your code, sets up Ghidra from the official repository at the latest release found and sets up the Java version it requires.
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: antoniovazquezblanco/setup-ghidra@v2
     id: setup-ghidra
   - uses: actions/setup-java@v6
@@ -43,7 +43,7 @@ strategy:
       - "11.1.2"
 
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: antoniovazquezblanco/setup-ghidra@v2
     id: setup-ghidra
     with:
@@ -66,7 +66,7 @@ needed afterwards.
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - uses: antoniovazquezblanco/setup-ghidra@v2
     id: setup-ghidra
   - uses: actions/setup-java@v6
@@ -75,7 +75,7 @@ steps:
       java-version: ${{ steps.setup-ghidra.outputs.java_version }}
   - name: Build the extension
     run: gradle
-  - uses: actions/upload-artifact@v4
+  - uses: actions/upload-artifact@v7
     with:
       name: MyGhidraExtension-ci-ghidra-${{ steps.setup-ghidra.outputs.version }}
       path: dist/*.zip
@@ -90,7 +90,7 @@ because setup-ghidra itself does not need Java.
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
+  - uses: actions/checkout@v7
   - name: Install Ghidra
     id: setup-ghidra
     uses: antoniovazquezblanco/setup-ghidra@v2
@@ -105,6 +105,25 @@ steps:
     run: gradle
 ```
 
+**From a download url:**
+
+A distribution can be downloaded from any url, such as a mirror or a build of
+your own. There are no release notes to read a sum from then, so the
+`sha256sum` input has to be given: either the sum of the archive, or `skip` to
+not check it.
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+  - uses: antoniovazquezblanco/setup-ghidra@v2
+    with:
+      download_url: https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_11.1_build/ghidra_11.1_PUBLIC_20240607.zip
+      sha256sum: 293f60e04fa480315d2c467f4b2b4b10b3b6b5c8a8416bf7167fe082406e3be8
+```
+
+The archive has to be a zip that holds the distribution in a single folder, as
+the ones of the official releases do.
+
 **Reference:**
 
 For a full reference of action parameters see [action.yml](action.yml)
@@ -113,8 +132,9 @@ For a full reference of action parameters see [action.yml](action.yml)
 - uses: antoniovazquezblanco/setup-ghidra@v2
   with:
     # A distribution download URL to directly download and install it.
-    # If this argument is specified, both the repository and version arguments
-    # will be ignored.
+    # If this argument is specified, the owner, repo and version arguments
+    # will be ignored, and sha256sum has to be a sum or 'skip', as there are no
+    # release notes to read it from.
     # Example:
     # download_url: 'https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_10.4_build/ghidra_10.4_PUBLIC_20230928.zip'
     download_url: ""
@@ -125,16 +145,17 @@ For a full reference of action parameters see [action.yml](action.yml)
 
     # A repository on which to find releases. By default, NSA official repo
     # name is used.
-    repository: "ghidra"
+    repo: "ghidra"
 
-    # Version spec to use. Please use SemVer notation. It also accepts the
+    # Version to use, such as 11.3.2 or 11.3. Releases are looked up by their
+    # tag, which has to be Ghidra_<version>_build. It also accepts the
     # 'latest' alias to download the latest version available.
     version: "latest"
 
     # SHA256 sum value to check the downloaded tool against. You may use the
-    # keyworkd 'skip' to not perform this check or the keyworkd 'online' to
-    # check against the release notes in the repository. Otherwise, a valid
-    # hexadecimal string is expected.
+    # keyword 'skip' to not perform this check or the keyword 'online' to
+    # check against the release notes in the repository, which is not possible
+    # with download_url. Otherwise, a valid hexadecimal string is expected.
     sha256sum: "online"
 
     # Github authentication token used to look up releases. Requests without a
